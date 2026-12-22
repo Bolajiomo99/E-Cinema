@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addPasskey, signInWithPasskey } from "@/lib/passkey-client";
 import FaceCheck from "@/components/FaceCheck";
+import { AppleButton, GoogleButton } from "@/components/AuthForms";
 
 // Sign in (Figma 16:296) and password recovery (Figma 105:1186, 29:556, 105:1239,
 // 105:1314, 105:1357, 105:1402, 105:1447): one card on the red glow.
@@ -136,9 +137,12 @@ const SIGNIN_ERRORS: Record<string, string> = {
   "google-off": "Google sign-in is not switched on yet. Use your email or a passkey.",
   "google-failed": "Google sign-in did not finish. Please try again.",
   "google-email": "Your Google account needs a verified email address.",
+  "apple-off": "Sign in with Apple is not switched on yet. Use your email or a passkey.",
+  "apple-failed": "Sign in with Apple did not finish. Please try again.",
+  "apple-email": "Your Apple ID needs to share an email address with us. Try again and choose an email.",
 };
 
-export function SignInCard({ next, initialError }: { next?: string; initialError?: string }) {
+export function SignInCard({ next, initialError, google = false, apple = false }: { next?: string; initialError?: string; google?: boolean; apple?: boolean }) {
   const dest = safeNext(next);
   const router = useRouter();
   const [id, setId] = useState("");
@@ -227,6 +231,9 @@ export function SignInCard({ next, initialError }: { next?: string; initialError
       <button className="ca-btn red" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       <button type="button" className="ca-btn line" disabled={busy} onClick={() => run(async () => done(await signInWithPasskey()))}>Use a passkey</button>
       <button type="button" className="ca-btn line" disabled={busy} onClick={sendCode}>Get a one-time code</button>
+      {/* Only providers that are switched on show here; the Figma card has none, so nothing says "Soon". */}
+      {apple && <AppleButton enabled className="ca-btn line" />}
+      {google && <GoogleButton enabled className="ca-btn line" />}
       <p className="ca-note"><Icon name="lock" small />You can be signed in on 2 devices. Signing in here signs out the oldest one.</p>
       <p className="ca-foot">New to E‑Cinema? <a href="/join">Join free</a></p>
     </form>

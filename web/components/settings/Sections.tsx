@@ -31,8 +31,8 @@ const age = (birth?: string) => {
 
 /* ---------- Account (Figma 93:900) ---------- */
 
-export function AccountSection({ me, settings, profile, passkeys: initialKeys, countryLabel, googleReady }: {
-  me: Me; settings: SettingsData; profile: ProfileData; passkeys: Passkey[]; countryLabel: string; googleReady: boolean;
+export function AccountSection({ me, settings, profile, passkeys: initialKeys, countryLabel, googleReady, appleReady = false }: {
+  me: Me; settings: SettingsData; profile: ProfileData; passkeys: Passkey[]; countryLabel: string; googleReady: boolean; appleReady?: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(me.name);
@@ -46,6 +46,7 @@ export function AccountSection({ me, settings, profile, passkeys: initialKeys, c
   const dirty = name !== me.name || username !== settings.username;
   const adult = me.faceVerified && me.idVerified && age(profile.birthDate) >= 18;
   const google = ids.find((i) => i.provider === "google");
+  const apple = ids.find((i) => i.provider === "apple");
 
   const run = async (fn: () => Promise<string>) => {
     setBusy(true);
@@ -111,6 +112,15 @@ export function AccountSection({ me, settings, profile, passkeys: initialKeys, c
               return "Google disconnected";
             })}>Disconnect</button>
           ) : googleReady ? <a className="st-btn line" href="/api/auth/google/start">Connect</a> : null}
+        </Row>
+        <Row title="Apple" sub={apple ? apple.email : "Sign in with your Apple ID"} tag={!apple && !appleReady ? <Soon /> : undefined}>
+          {apple ? (
+            <button className="st-btn line" disabled={busy} onClick={() => run(async () => {
+              await call("/api/settings/identities/apple", "DELETE");
+              setIds((l) => l.filter((i) => i.provider !== "apple"));
+              return "Apple disconnected";
+            })}>Disconnect</button>
+          ) : appleReady ? <a className="st-btn line" href="/api/auth/apple/start">Connect</a> : null}
         </Row>
       </Card>
 

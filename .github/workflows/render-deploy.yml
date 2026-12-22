@@ -49,6 +49,10 @@ jobs:
           SUMSUB_SECRET_KEY: ${{ secrets.SUMSUB_SECRET_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || secrets.GOOGLE_CONSOLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET || secrets.GOOGLE_CONSOLE_CLIENT_SECRET }}
+          APPLE_CLIENT_ID: ${{ secrets.APPLE_CLIENT_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           UPTIMEROBOT_API_KEY: ${{ secrets.UPTIMEROBOT_API_KEY }}
           # Test keys while PayPal is on sandbox; switch both to live together.
@@ -67,6 +71,7 @@ jobs:
           SMOKE_API: ${{ steps.render.outputs.api_url }}
           SMOKE_WEB: ${{ steps.render.outputs.web_url }}
           HAS_GOOGLE: ${{ secrets.GOOGLE_CLIENT_ID || secrets.GOOGLE_CONSOLE_CLIENT_ID }}
+          HAS_APPLE: ${{ secrets.APPLE_KEY_ID }}
         run: |
           curl -fsS "$SMOKE_API/healthz"; echo
           curl -fsS "$SMOKE_API/v1/showtimes" | head -c 300; echo
@@ -112,6 +117,13 @@ jobs:
             echo "google start -> ${loc%%\?*}"
             echo "$loc" | grep -c '^https://accounts.google.com/' >/dev/null || exit 1
             echo "$loc" | grep -c 'redirect_uri=https%3A%2F%2Fe-cinema.net%2Fapi%2Fauth%2Fgoogle%2Fcallback' >/dev/null || exit 1
+          fi
+          # Sign in with Apple: once its keys exist, start must hand off to Apple with our callback.
+          if [ -n "$HAS_APPLE" ]; then
+            loc=$(curl -s -o /dev/null -w '%{redirect_url}' "https://e-cinema.net/api/auth/apple/start")
+            echo "apple start -> ${loc%%\?*}"
+            echo "$loc" | grep -c '^https://appleid.apple.com/auth/authorize' >/dev/null || exit 1
+            echo "$loc" | grep -c 'redirect_uri=https%3A%2F%2Fe-cinema.net%2Fapi%2Fauth%2Fapple%2Fcallback' >/dev/null || exit 1
           fi
           # Legal pages Google links to.
           curl -fsS -o /dev/null https://e-cinema.net/privacy

@@ -5,21 +5,29 @@ import { useRouter } from "next/navigation";
 import { addPasskey } from "@/lib/passkey-client";
 
 
-export function GoogleButton({ enabled }: { enabled: boolean }) {
+function ProviderButton({ enabled, provider, label, className = "ghost wide social" }: { enabled: boolean; provider: "google" | "apple"; label: string; className?: string }) {
   const [note, setNote] = useState(false);
   return (
     <>
       <button
         type="button"
-        className="ghost wide social"
-        onClick={() => (enabled ? window.location.assign("/api/auth/google/start") : setNote(true))}
-        aria-describedby={note ? "google-note" : undefined}
+        className={className}
+        onClick={() => (enabled ? window.location.assign(`/api/auth/${provider}/start`) : setNote(true))}
+        aria-describedby={note ? `${provider}-note` : undefined}
       >
-        Continue with Google{!enabled && <span className="soon-tag">Soon</span>}
+        Continue with {label}{!enabled && <span className="soon-tag">Soon</span>}
       </button>
-      {note && <p id="google-note" className="pp-note" role="status">Google sign-in is being switched on. Please use your email for now.</p>}
+      {note && <p id={`${provider}-note`} className="pp-note su-span" role="status">{label} sign-in is being switched on. Please use your email for now.</p>}
     </>
   );
+}
+
+export function GoogleButton({ enabled, className }: { enabled: boolean; className?: string }) {
+  return <ProviderButton enabled={enabled} provider="google" label="Google" className={className} />;
+}
+
+export function AppleButton({ enabled, className }: { enabled: boolean; className?: string }) {
+  return <ProviderButton enabled={enabled} provider="apple" label="Apple" className={className} />;
 }
 
 export function PasswordField({ label = "Password", ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label?: string }) {

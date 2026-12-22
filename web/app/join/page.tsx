@@ -5,6 +5,7 @@ import LocalePicker from "@/components/LocalePicker";
 import { readLocale } from "@/lib/locale";
 import { accountApi, currentAccount, SESSION_COOKIE } from "@/lib/auth";
 import { googleEnabled } from "@/lib/google";
+import { appleEnabled } from "@/lib/apple";
 import { subscriptionsEnabled } from "@/lib/paypal-subs";
 import { currencyFor } from "@/lib/plans";
 import { cookies } from "next/headers";
@@ -74,6 +75,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           email={me?.email}
           emailVerified={me?.emailVerified !== false}
           google={googleEnabled}
+          apple={appleEnabled}
           ready={ready}
           wanted={sp.plan}
           notice={sp.failed ? "failed" : sp.cancelled ? "cancelled" : undefined}
