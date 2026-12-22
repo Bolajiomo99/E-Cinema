@@ -1,11 +1,13 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/Bolajiomo99/E-Cinema/api/internal/accounts"
+	"github.com/Bolajiomo99/E-Cinema/api/internal/notify"
 )
 
 // Notifications (Figma 31:878).
@@ -30,6 +32,33 @@ func (s *Server) notifyRoutes(mux *http.ServeMux) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]int{"unread": n})
+	}))
+	// The iPhone and Android apps register their push token here after sign-in.
+	mux.HandleFunc("POST /v1/me/push-devices", s.signedIn(func(w http.ResponseWriter, r *http.Request, a accounts.Account, _ string) {
+		var body struct{ Token, Platform string }
+		if !decode(w, r, &body) {
+			return
+		}
+		if err := s.Notify.SaveDevice(r.Context(), a.ID, body.Token, body.Platform); err != nil {
+			if errors.Is(err, notify.ErrBadInput) {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad push token"})
+				return
+			}
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("DELETE /v1/me/push-devices", s.signedIn(func(w http.ResponseWriter, r *http.Request, a accounts.Account, _ string) {
+		var body struct{ Token string }
+		if !decode(w, r, &body) {
+			return
+		}
+		if err := s.Notify.DropDevice(r.Context(), a.ID, body.Token); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	// id "all" marks everything read.
 	mux.HandleFunc("POST /v1/me/notifications/{id}/read", s.signedIn(func(w http.ResponseWriter, r *http.Request, a accounts.Account, _ string) {

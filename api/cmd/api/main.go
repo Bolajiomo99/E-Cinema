@@ -160,6 +160,11 @@ func run() error {
 		t := time.NewTicker(time.Minute)
 		defer t.Stop()
 		for {
+			if n, err := srv.Notify.Push(ctx, time.Now()); err != nil {
+				slog.Error("phone alerts", "err", err)
+			} else if n > 0 {
+				slog.Info("phone alerts sent", "count", n)
+			}
 			if n, err := srv.Notify.ScheduleMail(ctx, time.Now()); err != nil {
 				slog.Error("schedule mail", "err", err)
 			} else if n > 0 {

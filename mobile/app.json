@@ -1,0 +1,77 @@
+{
+  "expo": {
+    "name": "E-Cinema",
+    "slug": "e-cinema",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/images/icon.png",
+    "scheme": "ecinema",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0A0C",
+    "primaryColor": "#E3182D",
+    "ios": {
+      "bundleIdentifier": "net.ecinema.app",
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "associatedDomains": ["applinks:e-cinema.net", "applinks:www.e-cinema.net", "webcredentials:e-cinema.net"],
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": {
+        "NSCameraUsageDescription": "E-Cinema uses the camera to check it's really you when you sign up or recover your account, and for video in watch parties.",
+        "NSMicrophoneUsageDescription": "E-Cinema uses the microphone for voice chat in watch parties.",
+        "NSPhotoLibraryUsageDescription": "E-Cinema lets you pick a photo for your profile.",
+        "UIBackgroundModes": ["audio"]
+      }
+    },
+    "android": {
+      "package": "net.ecinema.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0A0A0C",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "permissions": ["CAMERA", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "POST_NOTIFICATIONS"],
+      "blockedPermissions": ["android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "e-cinema.net" },
+            { "scheme": "https", "host": "www.e-cinema.net" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0A0A0C",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 120
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#E3182D",
+          "defaultChannel": "default"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "eas": {}
+    }
+  }
+}
