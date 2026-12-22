@@ -31,8 +31,12 @@ jobs:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY1 }}
           RENDER_OWNER_ID: tea-db7ej9e7bikc73ajmkmg
           DEPLOY_BRANCH: ${{ github.ref_name }}
-          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID_SANDBOX1 || secrets.PAYPAL_CLIENT_ID_SANDBOX }}
-          PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET_SANDBOX1 || secrets.PAYPAL_CLIENT_SECRET_SANDBOX }}
+          # Live payments: set the repository variable PAYMENTS_MODE to "live" (Settings > Secrets and
+          # variables > Actions > Variables) and run this workflow. Every provider switches together, and
+          # the deploy stops before changing anything if a live key is missing or refused.
+          PAYMENTS_MODE: ${{ vars.PAYMENTS_MODE == 'live' && 'live' || 'test' }}
+          PAYPAL_CLIENT_ID: ${{ vars.PAYMENTS_MODE == 'live' && secrets.PAYPAL_CLIENT_ID_LIVE || vars.PAYMENTS_MODE != 'live' && (secrets.PAYPAL_CLIENT_ID_SANDBOX1 || secrets.PAYPAL_CLIENT_ID_SANDBOX) || '' }}
+          PAYPAL_CLIENT_SECRET: ${{ vars.PAYMENTS_MODE == 'live' && secrets.PAYPAL_CLIENT_SECRET_LIVE || vars.PAYMENTS_MODE != 'live' && (secrets.PAYPAL_CLIENT_SECRET_SANDBOX1 || secrets.PAYPAL_CLIENT_SECRET_SANDBOX) || '' }}
           PAYPAL_WEBHOOK_ID: ${{ secrets.PAYPAL_WEBHOOK_ID }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CHANNEL3_API_KEY: ${{ secrets.CHANNEL3_API_KEY }}
@@ -51,11 +55,11 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET || secrets.GOOGLE_CONSOLE_CLIENT_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           UPTIMEROBOT_API_KEY: ${{ secrets.UPTIMEROBOT_API_KEY }}
-          # Test keys while PayPal is on sandbox; switch both to live together.
-          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY_TEST }}
-          PAYSTACK_PUBLIC_KEY: pk_test_66c86e8b76bff2455c85a47a2c3a89da01c23157
-          FLUTTERWAVE_SECRET_KEY: ${{ secrets.FLW_SECRET_KEY_TEST }}
-          FLUTTERWAVE_WEBHOOK_HASH: ${{ secrets.FLW_WEBHOOK_HASH_TEST }}
+          # Paystack and Flutterwave follow the same switch as PayPal.
+          PAYSTACK_SECRET_KEY: ${{ vars.PAYMENTS_MODE == 'live' && secrets.PAYSTACK_SECRET_KEY_LIVE || vars.PAYMENTS_MODE != 'live' && secrets.PAYSTACK_SECRET_KEY_TEST || '' }}
+          PAYSTACK_PUBLIC_KEY: ${{ vars.PAYMENTS_MODE == 'live' && 'pk_live_257f79e21622a6e625b7d47675d1c3a4a00adb2e' || 'pk_test_66c86e8b76bff2455c85a47a2c3a89da01c23157' }}
+          FLUTTERWAVE_SECRET_KEY: ${{ vars.PAYMENTS_MODE == 'live' && (secrets.FLW_SECRET_KEY_LIVE || secrets.FLW_SECRET_KEY_TEST_LIVE) || vars.PAYMENTS_MODE != 'live' && secrets.FLW_SECRET_KEY_TEST || '' }}
+          FLUTTERWAVE_WEBHOOK_HASH: ${{ vars.PAYMENTS_MODE == 'live' && secrets.FLW_WEBHOOK_HASH_LIVE || vars.PAYMENTS_MODE != 'live' && secrets.FLW_WEBHOOK_HASH_TEST || '' }}
           COINBASE_COMMERCE_API_KEY: ${{ secrets.COINBASE_COMMERCE_API_KEY }}
           # The public address: passkeys and Google sign-in are bound to it.
           WEBAUTHN_RP_ID: e-cinema.net
@@ -135,7 +139,8 @@ jobs:
           curl -fsS -b "$jar" -X PUT -H "content-type: application/json" -H "origin: $web" -d '{"plan":"pro"}' "$web/api/me/plan" >/dev/null
           sub=$(curl -sS -b "$jar" -H "content-type: application/json" -H "origin: $web" -d '{"cycle":"month"}' "$web/api/paypal/subscriptions")
           echo "subscription -> $(echo "$sub" | grep -o '"approve":"https://[^/"]*' || echo "$sub")"
-          echo "$sub" | grep -c '"approve":"https://www.sandbox.paypal.com/' >/dev/null || exit 1
+          # Sandbox approval pages are on www.sandbox.paypal.com, live ones on www.paypal.com.
+          echo "$sub" | grep -cE '"approve":"https://www\.(sandbox\.)?paypal\.com/' >/dev/null || exit 1
           echo "plans and PayPal subscription ok"
           # Checkout, live counts, watch parties and classic requests.
           curl -fsS "$web/checkout?film=red-earth-2026-11-02" | grep -c "Order summary" >/dev/null
