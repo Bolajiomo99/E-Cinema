@@ -1,0 +1,80 @@
+name: Mobile apps
+
+# Checks the iPhone and Android app on every change, and builds the store versions on request.
+# Builds run on Expo's EAS servers (Apple signing needs a Mac, which EAS provides).
+#   EXPO_TOKEN       Expo access token (expo.dev > Account settings > Access tokens)
+#   EAS_PROJECT_ID   repository variable, the project ID from expo.dev after `eas init`
+
+on:
+  push:
+    paths: [mobile/**, .github/workflows/mobile.yml]
+  pull_request:
+    paths: [mobile/**]
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which app to build
+        type: choice
+        options: [all, ios, android]
+        default: all
+      profile:
+        description: "preview = test copy for your own phone, production = store version"
+        type: choice
+        options: [preview, production]
+        default: preview
+      submit:
+        description: Send production builds to TestFlight and Google Play internal testing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx expo-doctor || true
+      - name: Bundle both apps
+        run: npx expo export --platform ios --platform android --output-dir /tmp/bundle
+
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    needs: check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Check Expo is set up
+        run: |
+          if [ -z "$EXPO_TOKEN" ] || [ -z "$EAS_PROJECT_ID" ]; then
+            echo "::error::Add the EXPO_TOKEN secret and the EAS_PROJECT_ID variable first (see mobile/README.md)."
+            exit 1
+          fi
+      - name: Build
+        run: >-
+          npx eas-cli@latest build --non-interactive --no-wait
+          --platform ${{ inputs.platform }} --profile ${{ inputs.profile }}
+          ${{ inputs.submit && inputs.profile == 'production' && '--auto-submit' || '' }}
