@@ -19,18 +19,20 @@ import { SESSION_COOKIE } from "@/lib/auth";
 import { dirOf } from "@/lib/i18n";
 import { readLocale } from "@/lib/locale";
 import { SITE } from "@/lib/site";
+import { appleSplash } from "@/lib/apple-splash";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: "E-Cinema",
   description: "Watch new film releases live, together, anywhere in the world.",
   applicationName: "E-Cinema",
-  appleWebApp: { capable: true, title: "E-Cinema", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "E-Cinema", statusBarStyle: "black-translucent", startupImage: appleSplash },
+  formatDetection: { telephone: false, email: false, address: false },
   openGraph: { type: "website", siteName: "E-Cinema", title: "E-Cinema · Premieres, together", description: "New films live on opening night, in your language and currency." },
   twitter: { card: "summary_large_image" },
 };
 
-export const viewport: Viewport = { themeColor: "#000000", colorScheme: "dark", width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#000000", colorScheme: "dark", width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content" };
 
 export default async function RootLayout({
   children,
