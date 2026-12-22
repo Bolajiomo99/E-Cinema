@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import FaceCheck from "@/components/FaceCheck";
-import { GoogleButton, PasskeyButton, PasswordField } from "@/components/AuthForms";
+import { AppleButton, GoogleButton, PasskeyButton, PasswordField } from "@/components/AuthForms";
 import { countryName, currencyFor, money, PLANS, payMethods, priceOf, vatRate, vipPrice, type Cycle, type PlanId } from "@/lib/plans";
 
 // Sign-up from Figma: 1 Account (16:127), 2 Verify (16:259), 3 Plan (29:417), 4 Pay (29:521).
@@ -62,8 +62,8 @@ export function Stepper({ at }: { at: Step }) {
 const WANTED = "ec.wantedPlan";
 const isPlan = (v: unknown): v is PlanId => typeof v === "string" && PLANS.some((p) => p.id === v);
 
-export default function JoinFlow({ step, country, profile, identityStatus, email, emailVerified = true, google, ready, wanted, notice, cycle = "month" }: {
-  step: Step; country?: string; profile?: Profile; identityStatus?: string; email?: string; emailVerified?: boolean; google: boolean; ready: Ready; wanted?: string; notice?: string; cycle?: Cycle;
+export default function JoinFlow({ step, country, profile, identityStatus, email, emailVerified = true, google, apple, ready, wanted, notice, cycle = "month" }: {
+  step: Step; country?: string; profile?: Profile; identityStatus?: string; email?: string; emailVerified?: boolean; google: boolean; apple: boolean; ready: Ready; wanted?: string; notice?: string; cycle?: Cycle;
 }) {
   const router = useRouter();
   // A plan picked on the landing page rides along through Account and Verify (and survives a
@@ -76,7 +76,7 @@ export default function JoinFlow({ step, country, profile, identityStatus, email
     } catch {}
   }, [wanted]);
   const go = (s: Step) => router.push(`/join?step=${s}${want ? `&plan=${want}` : ""}`);
-  if (step === 1) return <AccountStep country={country} google={google} onDone={() => go(2)} />;
+  if (step === 1) return <AccountStep country={country} google={google} apple={apple} onDone={() => go(2)} />;
   if (step === 2) return <VerifyStep email={email} emailVerified={emailVerified} phone={profile?.contactPhone} identityStatus={identityStatus} onDone={() => go(3)} />;
   if (step === 3) return (
     <PlanStep
@@ -90,7 +90,7 @@ export default function JoinFlow({ step, country, profile, identityStatus, email
   return <PayStep country={country} plan={profile?.pendingPlan || profile?.plan || "pro"} cycle={cycle} ready={ready} notice={notice} onBack={() => router.push(`/join?step=3&plan=${profile?.pendingPlan || profile?.plan || "pro"}`)} />;
 }
 
-function AccountStep({ country, google, onDone }: { country?: string; google: boolean; onDone: () => void }) {
+function AccountStep({ country, google, apple, onDone }: { country?: string; google: boolean; apple: boolean; onDone: () => void }) {
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [termsError, setTermsError] = useState(false);
@@ -128,10 +128,7 @@ function AccountStep({ country, google, onDone }: { country?: string; google: bo
       </div>
       <div className="su-socials">
         <GoogleButton enabled={google} />
-        <button type="button" className="ghost wide social" onClick={(e) => { (e.currentTarget.nextElementSibling as HTMLElement | null)?.removeAttribute("hidden"); }}>
-          Continue with Apple<span className="soon-tag">Soon</span>
-        </button>
-        <p className="pp-note su-span" role="status" hidden>Sign in with Apple is being switched on. Please use your email for now.</p>
+        <AppleButton enabled={apple} />
       </div>
       <p className="su-or"><span>or with email</span></p>
       <div className="su-row">

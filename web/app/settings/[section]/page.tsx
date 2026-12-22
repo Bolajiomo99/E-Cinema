@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { accountApi, currentAccount, SESSION_COOKIE } from "@/lib/auth";
 import { googleEnabled } from "@/lib/google";
+import { appleEnabled } from "@/lib/apple";
 import { findShowtime } from "@/lib/catalog";
 import { countryName, currencyFor, money, PLANS, priceOf, type PlanId } from "@/lib/plans";
 import {
@@ -40,7 +41,7 @@ export default async function SettingsSection({ params, searchParams }: { params
     case "account": {
       const pk = await accountApi("GET", "/v1/passkeys", undefined, session);
       const passkeys = pk.status === 200 ? (pk.body as { passkeys: { id: string; name: string; createdAt: string; lastUsedAt?: string }[] }).passkeys : [];
-      return <AccountSection me={me} settings={settings} profile={profile} passkeys={passkeys} countryLabel={countryLabel} googleReady={googleEnabled} />;
+      return <AccountSection me={me} settings={settings} profile={profile} passkeys={passkeys} countryLabel={countryLabel} googleReady={googleEnabled} appleReady={appleEnabled} />;
     }
     case "security": {
       const d = await accountApi("GET", "/v1/devices", undefined, session);
