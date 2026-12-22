@@ -18,7 +18,7 @@ export default async function StudioUploadsPage() {
       <header className="bp-head">
         <div>
           <h1>Upload a film</h1>
-          <p>Send your master, audio stems, subtitles and trailer. Big files carry on after a dropped connection.</p>
+          <p>Send your master, audio stems, subtitles, trailer and 30s or 60s clips. Big files carry on after a dropped connection.</p>
         </div>
       </header>
       <div className="pt-row a">

@@ -236,6 +236,23 @@ async function rateDialogue(text: string): Promise<{ rating: string; reasons: st
 
 const LATER: UploadCheck = { state: "soon", text: "Sync, loudness, burnt-in subtitle and dark-scene checks" };
 
+// Clips for the home Clips row are short and upright: 9:16 (or close), 30 or 60 seconds.
+// The info ends with the length in seconds, which the catalog reads for the card label.
+export const CLIP_MAX_SEC = 65;
+
+export function clipCheck(name: string, size: string, m: Movie): Inspection {
+  const sec = Math.round(m.durationSec);
+  const info = `${size} · ${Math.round(m.width)}×${Math.round(m.height)} · ${sec}s`;
+  const upright = m.height > m.width;
+  const ratio = m.width / m.height;
+  if (!upright) return { status: "failed", info, checks: [{ state: "warn", text: `${name} is ${Math.round(m.width)}×${Math.round(m.height)}, wider than tall. Clips must be upright 9:16, for example 1080×1920` }] };
+  if (!sec || sec > CLIP_MAX_SEC) return { status: "failed", info, checks: [{ state: "warn", text: sec ? `${name} runs ${sec} seconds. Clips are 30 or 60 seconds; upload longer videos as the trailer` : `Could not read how long ${name} runs. Export it again and upload it` }] };
+  const checks: UploadCheck[] = [{ state: "ok", text: `Clip reads cleanly: ${Math.round(m.width)}×${Math.round(m.height)}, ${sec} seconds${m.codec ? `, ${m.codec}` : ""}` }];
+  if (Math.abs(ratio - 9 / 16) > 0.03) checks.push({ state: "warn", text: "Not exactly 9:16, so phones show thin bars at the sides" });
+  if (!m.audioTracks) checks.push({ state: "warn", text: `${name} has no sound track` });
+  return { status: "uploaded", info, checks, durationSec: m.durationSec };
+}
+
 export async function inspect(f: UploadFile, read: Read): Promise<Inspection> {
   const head = await read(0, Math.min(f.size - 1, 64 * 1024 - 1));
   const size = `${f.size >= 1e12 ? (f.size / 1e12).toFixed(2) + " TB" : f.size >= 1e9 ? (f.size / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(f.size / 1e6)) + " MB"}`;
@@ -247,6 +264,7 @@ export async function inspect(f: UploadFile, read: Read): Promise<Inspection> {
     if (!["ftyp", "moov", "mdat", "wide", "free", "skip", "pnot"].includes(isoTag)) return bad(ext === "mov" ? "QuickTime" : "MP4");
     const m = await readMovie(read, f.size);
     if (!m || !m.width) return { status: "uploaded", info: `${size} · ${ext === "mov" ? "QuickTime" : "MP4"} file`, checks: [{ state: "warn", text: `Could not read the picture details of ${f.name}. Check it plays before you continue.` }] };
+    if (f.kind === "clip") return clipCheck(f.name, size, m);
     const parts = [size, `${resolution(m.width, m.height)}${m.hdr ? " " + m.hdr : ""}`, m.codec, m.fps ? `${m.fps} fps` : "", m.durationSec ? runtime(m.durationSec) : ""].filter(Boolean);
     const checks: UploadCheck[] = [{ state: "ok", text: `${f.kind === "trailer" ? "Trailer" : "Master"} reads cleanly: ${Math.round(m.width)}×${Math.round(m.height)}, ${m.codec || "unknown codec"}${m.fps ? `, ${m.fps} fps` : ""}` }];
     if (f.kind === "master" && m.width < 1900) checks.push({ state: "warn", text: "Master is below 1080p. Big screens will look soft" });

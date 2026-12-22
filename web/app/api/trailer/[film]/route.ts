@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { findShowtime } from "@/lib/catalog";
 import { FILM_ID, mediaEnabled, trailer } from "@/lib/media";
 import { recordView } from "@/lib/views";
+import { studioMedia } from "@/lib/live-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ film: st
   if (!FILM_ID.test(film) || !findShowtime(film)) return NextResponse.json({ error: "Unknown film" }, { status: 404 });
   if (!mediaEnabled) return NextResponse.json({ error: "Trailers are not switched on here" }, { status: 503 });
   try {
-    const t = await trailer(film);
+    const t = await trailer(film, studioMedia(film)?.trailer);
     if (!t) return NextResponse.json({ error: "No trailer yet" }, { status: 404 });
     // Counts as "Saw a clip" in the studio ticket funnel, once per visitor per day.
     await recordView(req, film, "clip");

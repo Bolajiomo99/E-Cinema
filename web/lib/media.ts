@@ -92,9 +92,20 @@ export async function filmStream(endsAt: Date): Promise<FilmStream | null> {
   return { hd, sd, ...info, durationSec: Number(info.durationSec) };
 }
 
-// A film's trailer: the studio's own upload at trailers/<film>.mp4 when there is one,
-// otherwise the opening two minutes of the stand-in film, labelled as such.
-export async function trailer(film: string): Promise<{ url: string; studio: boolean; endSec?: number; credit?: string } | null> {
+// A trailer or clip a studio uploaded from its portal. Only video files in studio-uploads/
+// are ever signed here, so nothing else in the bucket can leak through these links.
+const STUDIO_VIDEO = /^studio-uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(mp4|mov|m4v)$/;
+
+export async function studioVideoLink(key: string): Promise<string | null> {
+  if (!STUDIO_VIDEO.test(key)) return null;
+  return getSignedUrl(s3(), new GetObjectCommand({ Bucket: BUCKET, Key: key }), { expiresIn: LINK_SECONDS });
+}
+
+// A film's trailer: the trailer its studio uploaded in the portal (studioKey), else one placed
+// at trailers/<film>.mp4, otherwise the opening two minutes of the stand-in film, labelled as such.
+export async function trailer(film: string, studioKey?: string): Promise<{ url: string; studio: boolean; endSec?: number; credit?: string } | null> {
+  const own = studioKey ? await studioVideoLink(studioKey) : null;
+  if (own) return { url: own, studio: true };
   const key = `trailers/${film}.mp4`;
   try {
     await s3().send(new GetObjectCommand({ Bucket: BUCKET, Key: key, Range: "bytes=0-0" }));

@@ -9,7 +9,18 @@ type LiveFilm = {
   logline: string; genres: string; ageRating: string; languages: string; poster: boolean; format: string;
   prices: Record<string, { country: string; currency: string; amountMinor: number }>;
   earlySave?: number; formats?: string[]; hasMaster?: boolean; blocked?: string[]; studioSlug?: string; encoreOf?: string; studentPrice?: boolean;
+  trailer?: string; clips?: { id: string; key: string; info: string }[];
 };
+
+// Storage keys of each published film's own trailer and clips, by showtime. They stay on the
+// server: viewers only ever get a short-lived signed link from /api/trailer and /api/clips.
+// Shared through globalThis like the catalog itself, since Next.js loads modules more than once.
+type Media = Map<string, { trailer?: string; clips: Map<string, string> }>;
+const media: Media = ((globalThis as typeof globalThis & { __ecStudioMedia?: Media }).__ecStudioMedia ??= new Map());
+
+export function studioMedia(showtime: string) {
+  return media.get(showtime);
+}
 
 // How a coming-soon post's formats read on the film's card (Figma 53:1512).
 const FORMAT_NAMES: Record<string, string> = { uhd: "4K HDR", atmos: "Dolby Atmos", "3d": "3D" };
@@ -22,6 +33,12 @@ function hash(s: string) {
   let h = 0;
   for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
   return Math.abs(h);
+}
+
+// "4 MB · 1080×1920 · 30s" → 30: the running time the clip check wrote (lib/upload-checks.ts).
+function clipSeconds(info: string) {
+  const m = / (\d+)s$/.exec(info);
+  return m ? Number(m[1]) : undefined;
 }
 
 export function toShowtime(f: LiveFilm): Showtime {
@@ -54,6 +71,8 @@ export function toShowtime(f: LiveFilm): Showtime {
     studioSlug: f.studioSlug || undefined,
     encoreOf: f.encoreOf || undefined,
     studentPrice: f.studentPrice || undefined,
+    studioTrailer: Boolean(f.trailer) || undefined,
+    clips: f.clips?.length ? f.clips.map((c) => ({ id: c.id, seconds: clipSeconds(c.info) })) : undefined,
     local: Object.fromEntries(Object.values(f.prices ?? {}).map((p) => [p.country, { currency: p.currency, minor: p.amountMinor }])),
   };
 }
@@ -74,6 +93,10 @@ export async function refreshLive(force = false) {
       if (!r.ok) { mergeLive(lastLive); return; }
       const j = (await r.json()) as { films?: LiveFilm[] };
       lastLive = (j.films ?? []).map(toShowtime);
+      media.clear();
+      for (const f of j.films ?? []) {
+        if (f.trailer || f.clips?.length) media.set(f.showtimeId, { trailer: f.trailer || undefined, clips: new Map((f.clips ?? []).map((c) => [c.id, c.key])) });
+      }
       mergeLive(lastLive);
       last = Date.now();
     } catch (e) {

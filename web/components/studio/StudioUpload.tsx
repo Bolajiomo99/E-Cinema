@@ -7,7 +7,8 @@ import { scall } from "./scall";
 // Figma "Studio / Upload · film file" (35:290). Files go straight from the browser to private
 // storage in parts, four at a time; choosing the same file again carries on where it stopped.
 const STEPS = ["Film file", "Details", "Rights", "Dubbing", "Premiere", "Review"];
-const ORDER: UploadFile["kind"][] = ["master", "trailer", "stems", "subtitles", "package"];
+const ORDER: UploadFile["kind"][] = ["master", "trailer", "clip", "stems", "subtitles", "package"];
+const VIDEO_ACCEPT = ".mp4,.mov,.m4v,video/mp4,video/quicktime";
 const LATER: UploadCheck = { state: "soon", text: "Sync, loudness, burnt-in subtitle and dark-scene checks" };
 const PARALLEL = 4;
 
@@ -59,6 +60,8 @@ export default function StudioUpload({ upload: u0, canEdit, now: now0 }: { uploa
   const [msg, setMsg] = useState("");
   const [now, setNow] = useState(now0);
   const input = useRef<HTMLInputElement>(null);
+  const trailerIn = useRef<HTMLInputElement>(null);
+  const clipIn = useRef<HTMLInputElement>(null);
   const stops = useRef<Record<string, AbortController>>({});
   const busy = Object.keys(live).length > 0;
 
@@ -143,7 +146,8 @@ export default function StudioUpload({ upload: u0, canEdit, now: now0 }: { uploa
     }
   }, [u.id]);
 
-  async function choose(list: FileList | File[]) {
+  // want: "trailer" or "clip" when the file came from those buttons, so its name does not matter.
+  async function choose(list: FileList | File[], want?: "trailer" | "clip") {
     setErr(""); setMsg("");
     for (const file of Array.from(list)) {
       if (!file.size) { setErr(`${file.name} is empty`); continue; }
@@ -151,7 +155,7 @@ export default function StudioUpload({ upload: u0, canEdit, now: now0 }: { uploa
       if (same?.status === "uploaded") { setMsg(`${file.name} is already uploaded.`); continue; }
       if (same && live[same.id]) continue;
       try {
-        const rec = same ?? (await ucall<{ file: UploadFile }>("POST", `${u.id}/files`, { name: file.name, size: file.size })).file;
+        const rec = same ?? (await ucall<{ file: UploadFile }>("POST", `${u.id}/files`, { name: file.name, size: file.size, kind: want })).file;
         if (!same) put(rec);
         void send(file, rec);
       } catch (e) { setErr(`${file.name}: ${(e as Error).message}`); }
@@ -221,6 +225,18 @@ export default function StudioUpload({ upload: u0, canEdit, now: now0 }: { uploa
               <input ref={input} type="file" multiple accept={UPLOAD_ACCEPT} hidden onChange={(e) => { if (e.target.files) void choose(e.target.files); e.target.value = ""; }} />
             </div>
           ) : <p className="pt-hint">Only the owner and admins can upload films. You can follow the upload here.</p>}
+          {canEdit && (
+            <section className="bp-panel stup-extra">
+              <h2>Trailer and clips</h2>
+              <p className="pt-hint">The trailer plays on the film page and in the home Clips row; any length is fine. Clips are upright 9:16 videos of 30 or 60 seconds and lead the Clips row. You can add both after the film is published too.</p>
+              <div className="pt-btns">
+                <button className="vf-btn sm sec" onClick={() => trailerIn.current?.click()}>Choose trailer</button>
+                <button className="vf-btn sm sec" onClick={() => clipIn.current?.click()}>Choose 30s or 60s clips</button>
+              </div>
+              <input ref={trailerIn} type="file" accept={VIDEO_ACCEPT} hidden onChange={(e) => { if (e.target.files) void choose(e.target.files, "trailer"); e.target.value = ""; }} />
+              <input ref={clipIn} type="file" multiple accept={VIDEO_ACCEPT} hidden onChange={(e) => { if (e.target.files) void choose(e.target.files, "clip"); e.target.value = ""; }} />
+            </section>
+          )}
           {err && <p className="vf-err" role="alert">{err}</p>}
 
           <section className="bp-panel stup-files">
@@ -241,12 +257,12 @@ export default function StudioUpload({ upload: u0, canEdit, now: now0 }: { uploa
                     <div className="stup-bar" role="progressbar" aria-label={`${f.name} upload`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                       <i className={f.status === "uploaded" ? "ok" : f.status === "failed" ? "bad" : ""} style={{ width: `${f.status === "failed" ? 100 : pct}%` }} />
                     </div>
-                    <small>{f.info || `${bytes(f.size)} · ${f.kind === "master" ? "film master" : f.kind === "stems" ? "audio stems" : f.kind === "package" ? "IMF package" : f.kind}`}</small>
+                    <small>{f.info || `${bytes(f.size)} · ${f.kind === "master" ? "film master" : f.kind === "stems" ? "audio stems" : f.kind === "package" ? "IMF package" : f.kind === "clip" ? "9:16 clip" : f.kind}`}</small>
                   </div>
                   {canEdit && <button className="stup-x" aria-label={`Remove ${f.name}`} onClick={() => remove(f)}>×</button>}
                 </div>
               );
-            }) : <p className="pt-empty">Your master, audio stems, subtitles and trailer show here as they upload.</p>}
+            }) : <p className="pt-empty">Your master, audio stems, subtitles, trailer and clips show here as they upload.</p>}
           </section>
         </div>
 

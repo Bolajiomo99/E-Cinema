@@ -218,8 +218,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   // A new file: reserve its place, then open a multipart upload in storage.
   if (p.length === 2 && p[1] === "files") {
     if (limited(`f:${s}`, 60)) return json(429, { error: "Slow down: too many files at once" });
-    const r = await accountApi("POST", `/v1/me/studio/uploads/${p[0]}/files`, { name: String(body.name ?? ""), size: Number(body.size) || 0 }, s);
-    if (r.status !== 200) return pass(r.status === 400 ? { status: 400, body: { error: "Use ProRes or DNxHR in a .mov or .mxf, WAV, AIFF or FLAC stems, and SRT, VTT or TTML subtitles, up to 2 TB each" } } : r);
+    const kind = body.kind === "trailer" || body.kind === "clip" ? body.kind : "";
+    const r = await accountApi("POST", `/v1/me/studio/uploads/${p[0]}/files`, { name: String(body.name ?? ""), size: Number(body.size) || 0, kind }, s);
+    if (r.status !== 200) return pass(r.status === 400 ? { status: 400, body: { error: kind ? "Trailers and clips must be .mp4, .mov or .m4v videos" : "Use ProRes or DNxHR in a .mov or .mxf, WAV, AIFF or FLAC stems, and SRT, VTT or TTML subtitles, up to 2 TB each" } } : r);
     const file = (r.body as { file: UploadFile }).file;
     try {
       const mpId = await startMultipart(file.key, file.contentType);

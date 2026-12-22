@@ -23,6 +23,8 @@ export type Showtime = {
   poster?: { from: string; via: string; to: string; glow: string };
   posterImage?: string; // a studio's uploaded poster
   studioFilm?: string; // set on premieres a studio published from its portal
+  studioTrailer?: boolean; // the studio uploaded its own trailer
+  clips?: { id: string; seconds?: number }[]; // the studio's 30s/60s 9:16 clips, newest first
   local?: Record<string, { currency: string; minor: number }>; // studio's price per country
   blocked?: string[]; // countries the studio does not sell this film in
   studentPrice?: boolean; // the studio gives verified students 30% off (Studio / Premieres rules)
