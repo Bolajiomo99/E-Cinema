@@ -6,6 +6,7 @@ import { langName } from "@/lib/i18n";
 import type { ChatEvent, Conversation, FriendRequest, Message, Party, Person, Thread } from "@/lib/chat-types";
 import { preview } from "@/lib/chat-types";
 import { CallOverlay, useCall } from "./Call";
+import { GroupCallOverlay, useGroupCall, type GroupSignal } from "./GroupCall";
 import Avatar from "./Avatar";
 import Bubble from "./Bubble";
 import Composer, { type Outgoing } from "./Composer";
@@ -123,7 +124,16 @@ export default function MessagesApp({ me, initial, requestCount, parties, openId
       case "typing": setTyping((t) => ({ ...t, [`${e.conversationId}:${e.accountId}`]: Date.now() })); break;
       case "request": setReqCount((n) => n + 1); if (tab === "requests") void api<{ requests: FriendRequest[] }>("/requests").then((r) => r.ok && setRequests(r.data.requests)); break;
       case "read": setThread((t) => (t && t.conversation.id === e.conversationId ? { ...t, readBy: { ...t.readBy, [e.accountId]: Math.max(t.readBy[e.accountId] ?? 0, e.upto) } } : t)); break;
-      case "call": void call.onSignal(e.conversationId, e.accountId ?? "", e.call, (id) => convs.find((c) => c.id === e.conversationId)?.name ?? thread?.members.find((p) => p.id === id)?.name ?? "A friend"); break;
+      case "call":
+        if ((e.call as GroupSignal).group) {
+          // A group call: names come from the open chat or the chat list; "" asks for the group's name.
+          const conv = convs.find((c) => c.id === e.conversationId);
+          const who = (id: string) => (id ? (thread?.conversation.id === e.conversationId ? thread.members.find((p) => p.id === id)?.name : undefined) ?? "A friend" : conv?.name ?? "Group call");
+          if (call.phase === "idle" || call.phase === "ended") void group.onSignal(e.conversationId, e.accountId ?? "", e.call as GroupSignal, who);
+        } else if (group.phase === "idle" || group.phase === "ended") {
+          void call.onSignal(e.conversationId, e.accountId ?? "", e.call, (id) => convs.find((c) => c.id === e.conversationId)?.name ?? thread?.members.find((p) => p.id === id)?.name ?? "A friend");
+        }
+        break;
       case "msg": {
         const m = e.message;
         const here = activeRef.current === m.conversationId;
@@ -144,6 +154,7 @@ export default function MessagesApp({ me, initial, requestCount, parties, openId
   });
 
   const call = useCall(sendLive);
+  const group = useGroupCall(sendLive);
 
   // Drop stale typing marks.
   useEffect(() => {
@@ -325,8 +336,9 @@ export default function MessagesApp({ me, initial, requestCount, parties, openId
                   </>
                 ) : (
                   <>
-                    <button type="button" className="msg-ic soon" disabled title="Group calls are coming soon" aria-label="Group voice call (coming soon)"><IconPhone /></button>
-                    <button type="button" className="msg-ic soon" disabled title="Group calls are coming soon" aria-label="Group video call (coming soon)"><IconVideo /></button>
+                    {/* Group calls are a mesh, so they are offered to groups of up to 6. */}
+                    <button type="button" className="msg-ic" disabled={thread.members.length > 6 || call.phase !== "idle"} onClick={() => void group.start(thread.conversation.id, thread.conversation.name, false, (id) => thread.members.find((p) => p.id === id)?.name ?? "A friend")} title={thread.members.length > 6 ? "Group calls work for up to 6 people" : `Voice call ${thread.conversation.name}`} aria-label="Group voice call"><IconPhone /></button>
+                    <button type="button" className="msg-ic" disabled={thread.members.length > 6 || call.phase !== "idle"} onClick={() => void group.start(thread.conversation.id, thread.conversation.name, true, (id) => thread.members.find((p) => p.id === id)?.name ?? "A friend")} title={thread.members.length > 6 ? "Group calls work for up to 6 people" : `Video call ${thread.conversation.name}`} aria-label="Group video call"><IconVideo /></button>
                   </>
                 )}
                 <ChatMenu thread={thread} me={me} other={other} onDone={(msg, gone) => { say(msg); if (gone) { setThread(null); setActive(undefined); setMobileChat(false); void reload(); } else void open(thread.conversation.id, false); }} onError={say} />
@@ -373,6 +385,7 @@ export default function MessagesApp({ me, initial, requestCount, parties, openId
 
       {composing && <NewChat me={me} onClose={() => setComposing(false)} onDM={startDM} onGroup={async (id) => { setComposing(false); await reload(); void open(id); }} onError={say} />}
       <CallOverlay call={call} />
+      <GroupCallOverlay call={group} me={me} />
       {toast && <div className="msg-toast" role="status">{toast}</div>}
     </main>
   );

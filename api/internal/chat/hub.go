@@ -193,7 +193,12 @@ func (h *Hub) Live(store Store, check func(token string) (string, error), origin
 			default:
 				continue
 			}
-			others, err := h.others(ctx, store, me, in.ConversationID, in.Type == "call")
+			var others []string
+			if to, group := groupSignal(in.Call); in.Type == "call" && group {
+				others, err = h.groupCallOthers(ctx, store, me, in.ConversationID, to)
+			} else {
+				others, err = h.others(ctx, store, me, in.ConversationID, in.Type == "call")
+			}
 			if err != nil || len(others) == 0 {
 				if in.Type == "call" {
 					c.out <- Event{Type: "call", ConversationID: in.ConversationID, Call: json.RawMessage(`{"kind":"unavailable"}`)}
@@ -210,7 +215,7 @@ func (h *Hub) Live(store Store, check func(token string) (string, error), origin
 }
 
 // others is everyone else in a conversation me belongs to. For calls it must be a direct
-// chat whose other person has the site open; group calls are not offered.
+// chat whose other person has the site open. Group calls go through groupCallOthers.
 func (h *Hub) others(ctx context.Context, store Store, me, conv string, call bool) ([]string, error) {
 	if call {
 		peer, err := store.CallPeer(ctx, me, conv)
@@ -232,7 +237,44 @@ func (h *Hub) others(ctx context.Context, store Store, me, conv string, call boo
 	return out, nil
 }
 
-var signalKinds = map[string]bool{"ring": true, "accept": true, "decline": true, "busy": true, "end": true, "offer": true, "answer": true, "ice": true}
+// MaxGroupCall is the most people in one group call. Every browser sends its audio and video
+// to every other one (a mesh), so more than this would overload phones on slow networks.
+const MaxGroupCall = 6
+
+// groupCallOthers is who a group call signal goes to: one member when the signal names them
+// ("to", used for offers, answers and ICE), otherwise every other member who has the site open.
+func (h *Hub) groupCallOthers(ctx context.Context, store Store, me, conv, to string) ([]string, error) {
+	// Direct chats keep their own rules (friends only, no blocks), so they never take this path.
+	if _, err := store.CallPeer(ctx, me, conv); err == nil {
+		return nil, nil
+	}
+	ids, err := store.Members(ctx, me, conv)
+	if err != nil || len(ids) > MaxGroupCall {
+		return nil, err
+	}
+	out := []string{}
+	for _, id := range ids {
+		if id != me && (to == "" || id == to) && h.IsOnline(id) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+// groupSignal reads the two routing fields of a group call signal.
+func groupSignal(raw json.RawMessage) (to string, group bool) {
+	var s struct {
+		To    string `json:"to"`
+		Group bool   `json:"group"`
+	}
+	if len(raw) > 0 && json.Unmarshal(raw, &s) == nil {
+		return s.To, s.Group
+	}
+	return "", false
+}
+
+// join and leave are group call signals: a member joins or leaves a call already going.
+var signalKinds = map[string]bool{"ring": true, "accept": true, "decline": true, "busy": true, "end": true, "offer": true, "answer": true, "ice": true, "join": true, "leave": true}
 
 // validSignal checks a call signal has a known kind and, for ring, a known media type.
 func validSignal(raw json.RawMessage) bool {
