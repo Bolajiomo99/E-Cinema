@@ -84,7 +84,7 @@ export default function ExecCommand({ page: p, hello, when, weekday, up }: { pag
   return (
     <section className="exc">
       <header className="exc-head">
-        <div><h1>{hello}</h1><p className="exc-sub">Everything on E-Cinema, live · {when}</p></div>
+        <div><h1>{hello}</h1><p className="exc-sub">Everything on E-Cinema, live · {when}{c.testMoney && <> · <span className="exc-test" title="Payments run on test keys. Revenue here is not real money.">Test money</span></>}</p></div>
         <div className="exc-chips" role="group" aria-label="Period">
           {([["live", "Live"], ["today", "Today"], ["30", "30 days"], ["year", "Year"]] as [Range, string][]).map(([k, t]) => (
             <button key={k} className={range === k ? "on" : ""} aria-pressed={range === k} onClick={() => setRange(k)}>{t}</button>

@@ -9,6 +9,8 @@ export type ExecRole = "ceo" | "cfo" | "coo" | "cto" | "cmo" | "investor" | "par
 export type Command = {
   role: ExecRole; name: string;
   revenueToday: number; revenueWeekAgo: number; revenue30: number; revenuePrev30: number;
+  /** Payments still run on test keys: the revenue shown is test money. */
+  testMoney?: boolean;
   paying: number; payingWeek: number; members: number; countries: number; countriesNew: number; liveNow: number;
   ordersToday: number; shopTodayNgn: number; studios: number; studiosWeek: number; nps: number; npsPrev: number; reviews: number;
   months: { month: string; grossCents: number; netCents: number }[];
@@ -81,6 +83,8 @@ export type MoneyData = {
   providers: { provider: string; currency: string; volume: number; paid: number; tried: number; refunded: number; countries: string[] }[];
   refunds: [number, number, number, number];
   out: { what: string; currency: string; minor: number }[];
+  /** Payments still run on test keys: every figure is test money. */
+  testMoney?: boolean;
 };
 
 export async function execMoney(s: string, days: number): Promise<MoneyData | null> {

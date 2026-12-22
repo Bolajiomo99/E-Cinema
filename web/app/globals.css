@@ -4873,6 +4873,7 @@ a.cp-person:hover { border-color: #44444f; }
 .exc h1 { margin: 0; font: 700 32px/40px Manrope, sans-serif; letter-spacing: -.3px; }
 .exc-sub { margin: 4px 0 0; color: #a6a6b0; font-size: 14px; line-height: 22px; }
 .exc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.exc-test { display: inline-block; margin-left: 10px; padding: 2px 8px; border-radius: 6px; background: #3a2a05; color: #f5c451; font: 700 11px Manrope, sans-serif; letter-spacing: .06em; text-transform: uppercase; vertical-align: middle; }
 .exc-chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .exc-chips button, .exc-seg button { height: 32px; padding: 0 14px; border-radius: 16px; border: 0; background: #1f1f26; color: #c8c8d0; font: 600 13px Manrope, sans-serif; cursor: pointer; }
 .exc-chips button.on, .exc-seg button.on { background: #f4f4f6; color: #0a0a0c; }
