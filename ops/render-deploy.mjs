@@ -99,6 +99,30 @@ const webOrigin = existingWeb?.serviceDetails?.url;
 const rpId = process.env.WEBAUTHN_RP_ID || (webOrigin ? new URL(webOrigin).hostname : "");
 const token = (existingApi && (await currentEnv(existingApi.id)).INTERNAL_API_TOKEN) || randomBytes(32).toString("hex");
 
+// Payments: "live" takes real money with the live keys; anything else stays on test keys.
+// The workflow picks the keys from the PAYMENTS_MODE repository variable; this checks they really
+// are live keys before any service changes, so a half switch can never happen.
+const liveMode = process.env.PAYMENTS_MODE === "live";
+const paypalApi = liveMode ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+if (liveMode) {
+  const problems = [];
+  const id = process.env.PAYPAL_CLIENT_ID, secret = process.env.PAYPAL_CLIENT_SECRET;
+  const tok = id && secret
+    ? await fetch(`${paypalApi}/v1/oauth2/token`, {
+        method: "POST",
+        headers: { authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`, "content-type": "application/x-www-form-urlencoded" },
+        body: "grant_type=client_credentials",
+      }).then((r) => r.status, () => 0)
+    : 0;
+  if (tok !== 200) problems.push(`PayPal live keys refused (${tok || "missing"})`);
+  if (!process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_live_")) problems.push("Paystack secret is not a live key");
+  if (!process.env.PAYSTACK_PUBLIC_KEY?.startsWith("pk_live_")) problems.push("Paystack public key is not a live key");
+  if (!process.env.FLUTTERWAVE_SECRET_KEY?.startsWith("FLWSECK-")) problems.push("Flutterwave secret is not a live key");
+  if (!process.env.FLUTTERWAVE_WEBHOOK_HASH) problems.push("Flutterwave live webhook hash missing");
+  if (problems.length) throw new Error(`Live payments not switched on: ${problems.join("; ")}`);
+  console.log("Payments: LIVE (PayPal, Paystack and Flutterwave live keys checked)");
+} else console.log("Payments: test mode (PayPal sandbox, Paystack and Flutterwave test keys)");
+
 const apiSvc = await upsertService(
   "e-cinema-api",
   {
@@ -108,6 +132,8 @@ const apiSvc = await upsertService(
   {
     DATABASE_URL: internalConnectionString,
     INTERNAL_API_TOKEN: token,
+    // The API notes when real money started, so payouts and refunds skip test payments.
+    PAYMENTS_MODE: liveMode ? "live" : "test",
     ALLOWED_ORIGINS: "e-cinema.net,*.e-cinema.net,*.onrender.com",
     // Phone codes switch on once Termii approves the sender ID (TERMII_SENDER_ID secret);
     // face and ID checks run through Sumsub.
@@ -158,7 +184,7 @@ const webEnv = {
   NODE_VERSION: "22",
   API_URL: apiSvc.serviceDetails.url,
   INTERNAL_API_TOKEN: token,
-  PAYPAL_ENV: "sandbox",
+  PAYPAL_ENV: liveMode ? "live" : "sandbox",
   PAYPAL_CLIENT_ID: process.env.PAYPAL_CLIENT_ID,
   PAYPAL_CLIENT_SECRET: process.env.PAYPAL_CLIENT_SECRET,
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
@@ -185,13 +211,16 @@ if (existingWeb) {
   const webhookId = (await currentEnv(existingWeb.id)).PAYPAL_WEBHOOK_ID;
   if (webhookId) webEnv.PAYPAL_WEBHOOK_ID = webhookId;
 }
-if (process.env.PAYPAL_WEBHOOK_ID) webEnv.PAYPAL_WEBHOOK_ID = process.env.PAYPAL_WEBHOOK_ID;
+// A webhook ID belongs to one PayPal app: the saved one is the sandbox app's, so live mode
+// always uses the hook registered below with the live keys.
+if (liveMode) delete webEnv.PAYPAL_WEBHOOK_ID;
+else if (process.env.PAYPAL_WEBHOOK_ID) webEnv.PAYPAL_WEBHOOK_ID = process.env.PAYPAL_WEBHOOK_ID;
 
-// Register (or find) the PayPal sandbox webhook pointing at the live web service.
+// Register (or find) the PayPal webhook (sandbox or live app) pointing at the web service.
 async function ensurePaypalWebhook(webUrl) {
   const id = process.env.PAYPAL_CLIENT_ID, secret = process.env.PAYPAL_CLIENT_SECRET;
   if (!id || !secret) return null;
-  const base = "https://api-m.sandbox.paypal.com";
+  const base = paypalApi;
   const tok = await fetch(`${base}/v1/oauth2/token`, {
     method: "POST",
     headers: { authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`, "content-type": "application/x-www-form-urlencoded" },
@@ -232,9 +261,14 @@ const PAYPAL_EVENTS = [
 ];
 const webUrlNow = existingWeb?.serviceDetails?.url;
 if (webUrlNow) {
-  const hookId = await ensurePaypalWebhook(webUrlNow).catch((e) => { console.log(`PayPal webhook check skipped: ${e.message}`); return null; });
+  const hookId = await ensurePaypalWebhook(webUrlNow).catch((e) => {
+    // Without its webhook, live PayPal would take money the site never hears about.
+    if (liveMode) throw new Error(`PayPal live webhook not registered: ${e.message}`);
+    console.log(`PayPal webhook check skipped: ${e.message}`);
+    return null;
+  });
   // The hook found or made with the current PayPal app wins over an ID left from an older app.
-  if (hookId && !process.env.PAYPAL_WEBHOOK_ID) webEnv.PAYPAL_WEBHOOK_ID = hookId;
+  if (hookId && (liveMode || !process.env.PAYPAL_WEBHOOK_ID)) webEnv.PAYPAL_WEBHOOK_ID = hookId;
 }
 for (const [k, v] of Object.entries(webEnv)) if (!v) { console.log(`Skipping empty ${k}`); delete webEnv[k]; }
 
@@ -303,7 +337,7 @@ if (r2Endpoint && process.env.R2_ACCESS_KEY_ID) {
 const wfEnv = {
   API_URL: apiSvc.serviceDetails.url,
   INTERNAL_API_TOKEN: token,
-  PAYPAL_ENV: "sandbox",
+  PAYPAL_ENV: liveMode ? "live" : "sandbox",
   PAYPAL_CLIENT_ID: process.env.PAYPAL_CLIENT_ID,
   PAYPAL_CLIENT_SECRET: process.env.PAYPAL_CLIENT_SECRET,
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,

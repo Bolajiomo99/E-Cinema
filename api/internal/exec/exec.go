@@ -64,6 +64,7 @@ type Command struct {
 	RevenueWeekAgo int64      `json:"revenueWeekAgo"`
 	Revenue30      int64      `json:"revenue30"`
 	RevenuePrev30  int64      `json:"revenuePrev30"`
+	TestMoney      bool       `json:"testMoney"` // payments still on test keys
 	Paying         int        `json:"paying"`
 	PayingWeek     int        `json:"payingWeek"`
 	Members        int        `json:"members"`
@@ -92,13 +93,13 @@ func (st Store) Command(ctx context.Context, email string, now time.Time) (Comma
 	if !commandRole(role) {
 		return Command{}, ErrForbidden
 	}
-	c := Command{Role: role, Months: []Month{}, Watching: []Share{}, Decisions: []Decision{}}
+	c := Command{Role: role, Months: []Month{}, Watching: []Share{}, Decisions: []Decision{}, TestMoney: st.testMoney(ctx)}
 	lagos := time.FixedZone("WAT", 3600)
 	l := now.In(lagos)
 	today := time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, lagos)
 	_ = st.DB.QueryRow(ctx, `SELECT coalesce(name, '') FROM accounts WHERE lower(email) = lower($1)`, email).Scan(&c.Name)
 	// Ticket revenue counts paid seats in US dollars (the catalog's base currency); refunds are out.
-	paid := `FROM holds h JOIN showtimes s ON s.id = h.showtime_id WHERE h.status = 'paid' AND s.currency = 'USD'`
+	paid := `FROM holds h JOIN showtimes s ON s.id = h.showtime_id WHERE h.status = 'paid' AND s.currency = 'USD' AND h.created_at >= ` + LiveSince
 	q := `SELECT
 	  coalesce(sum(coalesce(h.net_cents, h.seats * s.price_cents)) FILTER (WHERE h.created_at >= $1), 0),
 	  coalesce(sum(coalesce(h.net_cents, h.seats * s.price_cents)) FILTER (WHERE h.created_at >= $1::timestamptz - interval '7 days' AND h.created_at < $2::timestamptz - interval '7 days'), 0),

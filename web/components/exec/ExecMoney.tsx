@@ -7,6 +7,7 @@ import { countryName } from "@/lib/worldmap";
 // currencies are one tap away. Figures with no source yet carry "Soon".
 export type MoneyView = {
   days: number; gross: number; grossPrev: number; net: number; netPrev: number; refunds: [number, number, number, number];
+  testMoney?: boolean;
   sources: { key: string; label: string; net: number }[];
   regions: { region: string; net: number }[];
   providers: { key: string; volume: number; paid: number; tried: number; refunded: number; countries: string[] }[];
@@ -66,7 +67,7 @@ export default function ExecMoney({ v }: { v: MoneyView }) {
     <section className="exc exm">
       <header className="exc-head">
         <div>
-          <h1>Money</h1>
+          <h1>Money{v.testMoney && <span className="exc-test" title="Payments run on test keys. None of this is real money.">Test</span>}</h1>
           <p className="exc-sub">All currencies converted to USD at today&apos;s mid-market rate. <button className="exm-link" onClick={() => setOrig(!orig)} aria-expanded={orig}>{orig ? "Hide original currencies" : "Original currency"}</button></p>
         </div>
         <div className="exc-chips" role="group" aria-label="Period">

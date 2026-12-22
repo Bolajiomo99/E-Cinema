@@ -186,3 +186,43 @@ func TestBankPayout(t *testing.T) {
 		t.Fatalf("final: %+v", st)
 	}
 }
+
+// Once payments go live, seats paid with test money never reach a studio payout, and screenings
+// that ended before the switch are not paid at all.
+func TestLiveSwitchSkipsTestMoney(t *testing.T) {
+	s := store(t)
+	ctx := context.Background()
+	s.DB.Exec(ctx, `DELETE FROM payment_mode`)
+	t.Cleanup(func() { s.DB.Exec(context.Background(), `DELETE FROM payment_mode`) })
+	for _, id := range []string{"live-old", "live-mixed"} {
+		newShow(t, s, id, 100)
+		s.DB.Exec(ctx, `UPDATE showtimes SET studio = 'Lagoon Gate Pictures' WHERE id = $1`, id)
+	}
+	s.DB.Exec(ctx, `DELETE FROM holds WHERE paypal_order_id IN ('LIVEA', 'LIVEB', 'LIVEC')`)
+	paidSeats(t, s, "live-old", 1, "LIVEA")
+	paidSeats(t, s, "live-mixed", 2, "LIVEB")
+	// The switch: everything above was test money.
+	s.DB.Exec(ctx, `UPDATE holds SET paid_at = now() - interval '1 hour' WHERE paypal_order_id IN ('LIVEA', 'LIVEB')`)
+	if _, err := s.DB.Exec(ctx, `INSERT INTO payment_mode (id, live_since) VALUES (true, now() - interval '30 minutes')`); err != nil {
+		t.Fatal(err)
+	}
+	paidSeats(t, s, "live-mixed", 1, "LIVEC")
+	s.DB.Exec(ctx, `UPDATE showtimes SET starts_at = now() - interval '4 hours', duration_min = 60 WHERE id = 'live-old'`)
+	s.DB.Exec(ctx, `UPDATE showtimes SET starts_at = now() - interval '2 hours', duration_min = 100 WHERE id = 'live-mixed'`)
+
+	due, err := s.DuePayouts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if contains(due, "live-old") || !contains(due, "live-mixed") {
+		t.Fatalf("due after the switch = %v", due)
+	}
+	st, err := s.ClaimPayout(ctx, "live-mixed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.PaidSeats != 1 || st.GrossCents != 500 {
+		t.Fatalf("test seats counted: %+v", st)
+	}
+	s.DB.Exec(ctx, `DELETE FROM holds WHERE paypal_order_id IN ('LIVEA', 'LIVEB', 'LIVEC')`)
+}

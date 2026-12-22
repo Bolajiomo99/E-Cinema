@@ -55,6 +55,7 @@ export default async function Money({ searchParams }: { searchParams: Promise<{ 
     days,
     gross: by(false, "gross"), grossPrev: by(true, "gross"), net: by(false, "net"), netPrev: by(true, "net"),
     refunds: m.refunds,
+    testMoney: m.testMoney,
     sources: sources.filter((s) => s.net > 0),
     regions: [...regions.entries()].map(([region, net]) => ({ region, net })).filter((r) => r.net > 0).sort((a, b) => (a.region === "Unknown" ? 1 : 0) - (b.region === "Unknown" ? 1 : 0) || b.net - a.net),
     providers: ["paystack", "flutterwave", "paypal", "cash"].map((k) => ({ key: k, ...(prov.get(k) ?? { volume: 0, paid: 0, tried: 0, refunded: 0, countries: new Set<string>() }) }))

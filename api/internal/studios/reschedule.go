@@ -180,7 +180,11 @@ type RefundDue struct {
 
 // RefundsDue lists seats to refund, oldest withdrawal first.
 func (st Store) RefundsDue(ctx context.Context, limit int) ([]RefundDue, error) {
-	rows, err := st.DB.Query(ctx, `SELECT h.id, coalesce(h.account_id::text, ''), coalesce(h.paypal_capture_id, ''), s.film
+	// A seat paid with test money before payments went live is freed with nothing to send back
+	// (an empty capture id): the live keys cannot refund a test payment. Credit stays credit.
+	rows, err := st.DB.Query(ctx, `SELECT h.id, coalesce(h.account_id::text, ''),
+	    CASE WHEN coalesce(h.paid_at, h.created_at) < (SELECT live_since FROM payment_mode) AND h.paypal_capture_id NOT LIKE 'CREDIT-%'
+	      THEN '' ELSE coalesce(h.paypal_capture_id, '') END, s.film
 	  FROM holds h JOIN showtimes s ON s.id = h.showtime_id
 	  WHERE h.refund_due AND h.status = 'paid' ORDER BY s.withdrawn_at, h.id LIMIT $1`, limit)
 	if err != nil {

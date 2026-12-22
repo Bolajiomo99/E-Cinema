@@ -70,7 +70,7 @@ export default function ExecSettings({ d, countries, configured }: { d: Settings
       {msg && <p className={msg.ok ? "exnt-ok" : "epf-err"} role="status">{msg.text}</p>}
 
       <div className="exst-grid">
-        <div className="exc-card"><h2>Payments</h2>{rows(PAYMENTS)}<p className="exst-note">{configured.live ? "PayPal is taking live payments." : "PayPal runs in sandbox (test) mode until you switch payments to live."}</p></div>
+        <div className="exc-card"><h2>Payments</h2>{rows(PAYMENTS)}<p className="exst-note">{configured.live ? "Payments are live: PayPal, Paystack and Flutterwave take real money." : "Payments run on test keys (PayPal sandbox, Paystack and Flutterwave test mode) until you switch them to live."}</p></div>
         <div className="exc-card exst-sec"><h2>Security</h2>{rows(SECURITY)}{!d.strong && <p className="exst-note">Add a passkey and finish your face check before switching on the passkey rule, so you cannot lock yourself out.</p>}</div>
         <div className="exc-card">
           <h2>Countries</h2>
