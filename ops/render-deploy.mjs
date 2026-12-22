@@ -170,6 +170,11 @@ const webEnv = {
   WEB_URL: process.env.WEB_PUBLIC_URL || existingWeb?.serviceDetails?.url,
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+  // Sign in with Apple: Services ID, team, key ID and the .p8 key from the Apple Developer account.
+  APPLE_CLIENT_ID: process.env.APPLE_CLIENT_ID,
+  APPLE_TEAM_ID: process.env.APPLE_TEAM_ID,
+  APPLE_KEY_ID: process.env.APPLE_KEY_ID,
+  APPLE_PRIVATE_KEY: process.env.APPLE_PRIVATE_KEY,
   // Sign-in codes, reset links and "This wasn't me" emails go out through Resend.
   RESEND_API_KEY: process.env.RESEND_API_KEY,
   // Uptime gauges on the executive pages (read-only key).
