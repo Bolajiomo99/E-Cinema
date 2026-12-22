@@ -45,8 +45,16 @@ type Money struct {
 	Rows      []MoneyRow    `json:"rows"`
 	Regions   []RegionRow   `json:"regions"`
 	Providers []ProviderRow `json:"providers"`
-	Refunds   [4]int        `json:"refunds"` // refunded, paid, and the same for the period before
-	Out       []Amount      `json:"out"`     // money out since the 1st of this month (Lagos)
+	Refunds   [4]int        `json:"refunds"`   // refunded, paid, and the same for the period before
+	Out       []Amount      `json:"out"`       // money out since the 1st of this month (Lagos)
+	TestMoney bool          `json:"testMoney"` // payments are still on test keys: none of this is real money
+}
+
+// testMoney reports whether payments are still on test keys (no live switch recorded yet).
+func (st Store) testMoney(ctx context.Context) bool {
+	var live bool
+	_ = st.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment_mode)`).Scan(&live)
+	return !live
 }
 
 // Who may see money: the CEO, the CFO and anyone the CEO switched "Can see money" on for.
@@ -72,7 +80,15 @@ func (st Store) CanSeeMoney(ctx context.Context, email string) (bool, error) {
 // Seats paid from credit are left out: that money was counted when the gift or refund credit
 // was bought. 18+ stage payments go to the charity, church and mosque funds, so E-Cinema nets
 // nothing from them; studio tickets net E-Cinema's 30%.
-const bookings = `
+//
+// Once payments are live, only money taken since the switch counts: everything before it was
+// test money (PayPal sandbox, Paystack and Flutterwave test keys).
+const bookings = `SELECT * FROM (` + allBookings + `) x WHERE at >= ` + LiveSince
+
+// LiveSince is when real money started, or the beginning of time while payments are still on test keys.
+const LiveSince = `coalesce((SELECT live_since FROM payment_mode), '-infinity')`
+
+const allBookings = `
   SELECT CASE WHEN s.starts_at > $3 THEN 'presales' ELSE 'tickets' END AS source, s.currency::text AS cur,
     coalesce(h.net_cents, h.seats * s.price_cents)::bigint AS gross, (coalesce(h.net_cents, h.seats * s.price_cents) * 30 / 100)::bigint AS net,
     h.created_at AS at, h.account_id AS acct,
@@ -96,6 +112,7 @@ func (st Store) Money(ctx context.Context, email string, days int, now time.Time
 	if !ok {
 		return m, ErrForbidden
 	}
+	m.TestMoney = st.testMoney(ctx)
 	if days != 30 && days != 90 && days != 365 {
 		days = 30
 		m.Days = 30
