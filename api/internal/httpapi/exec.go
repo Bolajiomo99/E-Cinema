@@ -13,6 +13,7 @@ import (
 	"github.com/Bolajiomo99/E-Cinema/api/internal/exec"
 	"github.com/Bolajiomo99/E-Cinema/api/internal/notify"
 	"github.com/Bolajiomo99/E-Cinema/api/internal/playback"
+	"github.com/Bolajiomo99/E-Cinema/api/internal/studios"
 )
 
 // execOnly guards every executive route: signed in, plus the "passkey and face for every
@@ -194,6 +195,46 @@ func (s *Server) execRoutes(mux *http.ServeMux) {
 		}
 		s.studioApproved(r.PathValue("slug"))
 		w.WriteHeader(http.StatusNoContent)
+	}))
+	// The CEO's own studio: started here already verified, then run from the studio portal.
+	ceoOnly := func(w http.ResponseWriter, r *http.Request, a accounts.Account) bool {
+		role, err := s.Exec.Role(r.Context(), a.Email)
+		if err != nil {
+			fail(w, err)
+			return false
+		}
+		if role != "ceo" {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Only the CEO can start a studio from here"})
+			return false
+		}
+		return true
+	}
+	mux.HandleFunc("GET /v1/me/exec/studio", on(func(w http.ResponseWriter, r *http.Request, a accounts.Account) {
+		if !ceoOnly(w, r, a) {
+			return
+		}
+		st, err := s.Studios.Mine(r.Context(), a.ID, a.Email)
+		if errors.Is(err, studios.ErrNotFound) {
+			writeJSON(w, http.StatusOK, map[string]any{"studio": nil})
+			return
+		}
+		reply(w, map[string]any{"studio": st}, err)
+	}))
+	mux.HandleFunc("POST /v1/me/exec/studio", on(func(w http.ResponseWriter, r *http.Request, a accounts.Account) {
+		if !ceoOnly(w, r, a) {
+			return
+		}
+		var b struct {
+			Name, LegalName, Country, City, Website, Rights string
+			Terms                                           bool
+		}
+		if decodeN(w, r, 8<<10, &b) {
+			st, err := s.Studios.StartCEOStudio(r.Context(), a.ID, a.Email, studios.CEODraft{
+				Draft:  studios.Draft{Name: b.Name, LegalName: b.LegalName, RegCountry: b.Country, City: b.City, Website: b.Website},
+				Rights: b.Rights, Terms: b.Terms,
+			})
+			reply(w, map[string]any{"studio": st}, err)
+		}
 	}))
 	// Live operations (Figma 82:852): what plays right now, from the watch-room hub.
 	mux.HandleFunc("GET /v1/me/exec/live", on(func(w http.ResponseWriter, r *http.Request, a accounts.Account) {

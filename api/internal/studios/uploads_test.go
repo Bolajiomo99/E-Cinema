@@ -60,17 +60,17 @@ func TestUploads(t *testing.T) {
 	if err != nil || u.Status != "draft" || len(u.Files) != 0 {
 		t.Fatalf("create: %+v %v", u, err)
 	}
-	if _, err := st.AddFile(ctx, owner, "up-owner@example.com", u.ID, "virus.exe", 10); !errors.Is(err, studios.ErrBadInput) {
+	if _, err := st.AddFile(ctx, owner, "up-owner@example.com", u.ID, "virus.exe", 10, ""); !errors.Is(err, studios.ErrBadInput) {
 		t.Fatalf("bad type: %v", err)
 	}
-	if _, err := st.AddFile(ctx, owner, "up-owner@example.com", u.ID, "big.mov", studios.MaxFileBytes+1); !errors.Is(err, studios.ErrBadInput) {
+	if _, err := st.AddFile(ctx, owner, "up-owner@example.com", u.ID, "big.mov", studios.MaxFileBytes+1, ""); !errors.Is(err, studios.ErrBadInput) {
 		t.Fatalf("too big: %v", err)
 	}
-	m, err := st.AddFile(ctx, owner, "up-owner@example.com", u.ID, "../RedEarth_MASTER.mov", 1<<40)
+	m, err := st.AddFile(ctx, owner, "up-owner@example.com", u.ID, "../RedEarth_MASTER.mov", 1<<40, "")
 	if err != nil || m.Kind != "master" || m.Status != "uploading" || m.Key != "studio-uploads/"+u.ID+"/"+m.ID+".mov" || m.Name != ".._RedEarth_MASTER.mov" {
 		t.Fatalf("master: %+v %v", m, err)
 	}
-	second, err := st.AddFile(ctx, owner, "up-owner@example.com", u.ID, "alt_cut.mov", 100)
+	second, err := st.AddFile(ctx, owner, "up-owner@example.com", u.ID, "alt_cut.mov", 100, "")
 	if err != nil || second.Kind != "trailer" {
 		t.Fatalf("second video: %+v %v", second, err)
 	}

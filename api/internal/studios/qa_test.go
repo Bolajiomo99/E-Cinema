@@ -33,7 +33,7 @@ func TestFilmChangesMail(t *testing.T) {
 	p.Exec(ctx, `INSERT INTO studios (name, slug, status, payout_email, verified_at, rights_at) VALUES ($1, 'test-qa-pictures', 'verified', 'x@example.com', now(), now())`, name)
 	p.Exec(ctx, `INSERT INTO studio_members (studio, email, account_id, role) VALUES ($1, $2, $3, 'owner')`, name, email, owner)
 	u, _ := st.CreateUpload(ctx, owner, email, "Orbit Zero")
-	m, _ := st.AddFile(ctx, owner, email, u.ID, "OZ_MASTER.mov", 1000)
+	m, _ := st.AddFile(ctx, owner, email, u.ID, "OZ_MASTER.mov", 1000, "")
 	done := "uploaded"
 	warn := []studios.Check{{State: "ok", Text: "4K picture"}, {State: "warn", Text: "Hausa dub drifts 0.4 seconds out of sync after 1:12:00."}}
 	st.UpdateFile(ctx, owner, email, u.ID, m.ID, studios.FileUpdate{Status: &done, Checks: &warn})

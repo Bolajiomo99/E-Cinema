@@ -355,6 +355,15 @@ type LiveFilm struct {
 	StudentPrice bool             `json:"studentPrice"`       // verified students pay 30% less
 	EncoreOf     string           `json:"encoreOf,omitempty"` // the premiere this sell-out encore repeats
 	StudioSlug   string           `json:"studioSlug"`         // its public page, /studios/<slug>
+	Trailer      string           `json:"trailer,omitempty"`  // storage key of the newest uploaded trailer
+	Clips        []LiveClip       `json:"clips"`              // short 9:16 clips for the Clips row, newest first
+}
+
+// LiveClip is one uploaded 30s or 60s portrait clip of a published film.
+type LiveClip struct {
+	ID   string `json:"id"`
+	Key  string `json:"key"`
+	Info string `json:"info"`
 }
 
 // LiveFilms lists every published studio premiere that has not ended more than a day ago.
@@ -364,7 +373,8 @@ func (st Store) LiveFilms(ctx context.Context) ([]LiveFilm, error) {
 	    p.early_save, p.formats, EXISTS (SELECT 1 FROM studio_upload_files f WHERE f.upload_id = u.id AND f.kind = 'master' AND f.status = 'uploaded'),
 	    coalesce((SELECT x.blocked_countries FROM studios x WHERE x.name = u.studio), '{}'),
 	    coalesce((SELECT x.slug FROM studios x WHERE x.name = u.studio AND x.status = 'verified'), ''),
-	    CASE WHEN s.id = p.showtime_id THEN '' ELSE p.showtime_id END, p.student_price
+	    CASE WHEN s.id = p.showtime_id THEN '' ELSE p.showtime_id END, p.student_price,
+	    coalesce((SELECT f.key FROM studio_upload_files f WHERE f.upload_id = u.id AND f.kind = 'trailer' AND f.status = 'uploaded' ORDER BY f.updated_at DESC LIMIT 1), '')
 	  FROM studio_premieres p JOIN studio_uploads u ON u.id = p.upload
 	  JOIN showtimes s ON s.id = p.showtime_id OR s.id IN (SELECT e.showtime_id FROM studio_encores e WHERE e.origin = p.showtime_id AND e.status = 'approved')
 	  WHERE p.published_at IS NOT NULL AND s.withdrawn_at IS NULL AND s.starts_at + make_interval(mins => s.duration_min) > now() - interval '1 day'
@@ -374,7 +384,7 @@ func (st Store) LiveFilms(ctx context.Context) ([]LiveFilm, error) {
 	}
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (LiveFilm, error) {
 		var f LiveFilm
-		err := r.Scan(&f.ShowtimeID, &f.Upload, &f.Film, &f.Studio, &f.StartsAt, &f.DurationMin, &f.PriceCents, &f.Adult, &f.Logline, &f.Genres, &f.AgeRating, &f.Languages, &f.Poster, &f.Format, &f.EarlySave, &f.Formats, &f.HasMaster, &f.Blocked, &f.StudioSlug, &f.EncoreOf, &f.StudentPrice)
+		err := r.Scan(&f.ShowtimeID, &f.Upload, &f.Film, &f.Studio, &f.StartsAt, &f.DurationMin, &f.PriceCents, &f.Adult, &f.Logline, &f.Genres, &f.AgeRating, &f.Languages, &f.Poster, &f.Format, &f.EarlySave, &f.Formats, &f.HasMaster, &f.Blocked, &f.StudioSlug, &f.EncoreOf, &f.StudentPrice, &f.Trailer)
 		return f, err
 	})
 	if err != nil {
@@ -395,6 +405,17 @@ func (st Store) LiveFilms(ctx context.Context) ([]LiveFilm, error) {
 			out[i].Prices[strings.TrimSpace(x.Country)] = Price{Country: strings.TrimSpace(x.Country), Currency: strings.TrimSpace(x.Currency), AmountMinor: x.AmountMinor}
 		}
 		pr.Close()
+		cr, err := st.DB.Query(ctx, `SELECT id, key, info FROM studio_upload_files WHERE upload_id = $1 AND kind = 'clip' AND status = 'uploaded' ORDER BY updated_at DESC LIMIT 12`, out[i].Upload)
+		if err != nil {
+			return nil, err
+		}
+		out[i].Clips, err = pgx.CollectRows(cr, func(r pgx.CollectableRow) (LiveClip, error) {
+			var c LiveClip
+			return c, r.Scan(&c.ID, &c.Key, &c.Info)
+		})
+		if err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

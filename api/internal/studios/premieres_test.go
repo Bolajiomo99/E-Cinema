@@ -57,7 +57,7 @@ func TestPremieres(t *testing.T) {
 	if _, err := st.SavePremiere(ctx, owner, email, u.ID, in, now); err == nil || !strings.Contains(err.Error(), "picture master") {
 		t.Fatalf("no master: %v", err)
 	}
-	m, _ := st.AddFile(ctx, owner, email, u.ID, "Kumo_MASTER.mov", 1000)
+	m, _ := st.AddFile(ctx, owner, email, u.ID, "Kumo_MASTER.mov", 1000, "")
 	done := "uploaded"
 	st.UpdateFile(ctx, owner, email, u.ID, m.ID, studios.FileUpdate{Status: &done})
 	if _, err := st.SavePremiere(ctx, owner, email, u.ID, in, now); err == nil || !strings.Contains(err.Error(), "rights") {

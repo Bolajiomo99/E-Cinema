@@ -26,7 +26,7 @@ func TestDubs(t *testing.T) {
 	if _, err := st.StartDub(ctx, owner, email, u.ID, "ha"); err == nil || !strings.Contains(err.Error(), "subtitle") {
 		t.Fatalf("no subtitles: %v", err)
 	}
-	f, _ := st.AddFile(ctx, owner, email, u.ID, "Kumo_EN.srt", 100)
+	f, _ := st.AddFile(ctx, owner, email, u.ID, "Kumo_EN.srt", 100, "")
 	done := "uploaded"
 	st.UpdateFile(ctx, owner, email, u.ID, f.ID, studios.FileUpdate{Status: &done})
 	if _, err := st.StartDub(ctx, viewer, "dub-viewer@example.com", u.ID, "ha"); !errors.Is(err, studios.ErrForbidden) {
