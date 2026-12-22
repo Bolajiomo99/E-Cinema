@@ -63,6 +63,13 @@ func run() error {
 	if err := db.Migrate(ctx, pool); err != nil {
 		return err
 	}
+	// The first start with live payment keys marks when real money began; payouts, instalments
+	// and refunds ignore what was paid before it. Later starts leave the date alone.
+	if os.Getenv("PAYMENTS_MODE") == "live" {
+		if _, err := pool.Exec(ctx, `INSERT INTO payment_mode (id) VALUES (true) ON CONFLICT DO NOTHING`); err != nil {
+			return err
+		}
+	}
 
 	// Phone checks switch on once Termii has approved a sender ID.
 	var texts accounts.SMS

@@ -116,7 +116,9 @@ func (st Store) DueParts(ctx context.Context, limit int) ([]DuePart, error) {
 	}
 	rows, err := st.DB.Query(ctx, `SELECT i.order_id, o.number, i.paid_parts + 1, i.parts, i.part_ngn, i.total_ngn, i.auth_code, i.email, i.attempts
 	  FROM shop_instalments i JOIN shop_orders o ON o.id = i.order_id
-	  WHERE i.status = 'active' AND i.next_due <= now() ORDER BY i.next_due LIMIT $1`, limit)
+	  WHERE i.status = 'active' AND i.next_due <= now()
+	    -- A card saved with a test key cannot be charged with the live key.
+	    AND o.created_at >= COALESCE((SELECT live_since FROM payment_mode), '-infinity') ORDER BY i.next_due LIMIT $1`, limit)
 	if err != nil {
 		return nil, err
 	}

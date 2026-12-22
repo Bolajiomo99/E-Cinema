@@ -42,13 +42,17 @@ type Statement struct {
 	TransferID     string `json:"transferId,omitempty"`
 }
 
+// livePaid keeps seats paid with test money (before payments went live) out of what studios are
+// owed. With no live switch yet, every seat counts, as before.
+const livePaid = `COALESCE(h.paid_at, h.created_at) >= COALESCE((SELECT live_since FROM payment_mode), '-infinity')`
+
 const statementSQL = `
 SELECT s.id, s.film, s.studio, COALESCE(st.payout_email, ''), COALESCE(st.share_bps, 0),
        COALESCE(p.method, st.payout_method, 'paypal'), COALESCE(st.payout_bank_code, ''), COALESCE(st.payout_number, ''), COALESCE(st.payout_name, ''), COALESCE(st.payout_currency, ''),
        COALESCE(p.transfer_id, ''), COALESCE(p.attempts, 0),
        s.starts_at + make_interval(mins => s.duration_min) < $2,
-       COALESCE((SELECT sum(h.seats) FROM holds h WHERE h.showtime_id = s.id AND h.status = 'paid'), 0),
-       COALESCE((SELECT sum(COALESCE(h.net_cents, h.seats * s.price_cents)) FROM holds h WHERE h.showtime_id = s.id AND h.status = 'paid'), 0),
+       COALESCE((SELECT sum(h.seats) FROM holds h WHERE h.showtime_id = s.id AND h.status = 'paid' AND ` + livePaid + `), 0),
+       COALESCE((SELECT sum(COALESCE(h.net_cents, h.seats * s.price_cents)) FROM holds h WHERE h.showtime_id = s.id AND h.status = 'paid' AND ` + livePaid + `), 0),
        s.currency,
        COALESCE(p.status, 'unpaid'), COALESCE(p.paypal_batch_id, ''),
        p.paid_seats, p.gross_cents, p.studio_cents
@@ -179,6 +183,8 @@ func (st Store) DuePayouts(ctx context.Context) ([]string, error) {
 	rows, err := st.DB.Query(ctx, `SELECT s.id FROM showtimes s
 	  LEFT JOIN studio_payouts p ON p.showtime_id = s.id
 	  WHERE s.starts_at + make_interval(mins => s.duration_min) < now()
+	    -- Screenings that ended before payments went live only ever took test money.
+	    AND s.starts_at + make_interval(mins => s.duration_min) >= COALESCE((SELECT live_since FROM payment_mode), '-infinity')
 	    AND (p.status IS NULL OR p.status = 'pending' OR (p.status = 'failed' AND p.attempts < $1))
 	  ORDER BY s.starts_at LIMIT 500`, MaxBankAttempts)
 	if err != nil {
