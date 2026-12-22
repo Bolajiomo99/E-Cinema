@@ -22,7 +22,7 @@ const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digi
 const dayStart = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 // Home's release calendar: this week, in the viewer's time zone, with their own seats marked.
-// Tap a premiere to book it; the full month view is the Bryntum calendar at /releases.
+// Tap a premiere to book it; the full week and month views are at /releases.
 export default function WeekCalendar({ items }: { items: Item[] }) {
   const { tickets } = useTickets();
   const [now, setNow] = useState<number | null>(null);
