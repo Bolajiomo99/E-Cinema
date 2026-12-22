@@ -24,7 +24,7 @@ const ENDED: Record<string, string> = {
 };
 
 let iceCache: { at: number; servers: RTCIceServer[] } | null = null;
-async function iceServers(): Promise<RTCIceServer[]> {
+export async function iceServers(): Promise<RTCIceServer[]> {
   if (iceCache && Date.now() - iceCache.at < 10 * 60_000) return iceCache.servers;
   try {
     const r = await fetch("/api/chat/ice", { cache: "no-store" });
@@ -35,7 +35,7 @@ async function iceServers(): Promise<RTCIceServer[]> {
 }
 
 // A soft two-tone ring made in the browser, so there is no sound file to load.
-function ringer() {
+export function ringer() {
   let ctx: AudioContext | null = null;
   let t: ReturnType<typeof setInterval> | null = null;
   const beep = () => {

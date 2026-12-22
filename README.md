@@ -156,7 +156,6 @@ PayPal runs in sandbox mode, so no real money moves.
 | --- | --- |
 | **APIMatic** | The APIMatic PayPal context plugin guided every line of PayPal code, built on the APIMatic-generated `@paypal/paypal-server-sdk` |
 | **AG Grid** | The "PayPal and agents" executive dashboard: revenue by film, refund rate, disputes and studio payouts (`web/components/PaymentsGrid.tsx`) |
-| **Bryntum Calendar** | The release calendar at `/releases` and the week view on `/home` (`web/components/ReleaseCalendar.tsx`) |
 | **Channel3** | "Shop the film" in the watch room and through E-Cinema AI (`web/lib/shop.ts`) |
 | **Render** | The web app, Go API, PostgreSQL and **Render Workflows** for dubbing, subtitles and payouts (`render.yaml`, `workflows/`) |
 
