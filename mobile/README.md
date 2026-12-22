@@ -20,9 +20,9 @@ What the app adds on top of the site:
 ## Buying tickets in the apps
 
 Seats, plans, pre-orders and gifts are digital goods, and Apple and Google only allow their own
-billing for those inside an app. Until that is decided, `SELL_DIGITAL_IN_APP` in
-[`src/lib/site.ts`](src/lib/site.ts) is `false`: those pages show "Tickets aren't sold in the
-app" and people buy on the website. Merch in the shop is a physical product, so the shop's own
+billing for those inside an app (they keep 15-30%). Decided on 22 Dec 2026: people buy on the
+website and watch in the app. `SELL_DIGITAL_IN_APP` in [`src/lib/site.ts`](src/lib/site.ts) is
+`false`, so those pages show "Tickets aren't sold in the app". Merch in the shop is a physical product, so the shop's own
 checkout works in the apps.
 
 ## Run it
