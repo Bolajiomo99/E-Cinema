@@ -34,7 +34,7 @@ func TestRescheduleWithdraw(t *testing.T) {
 	if plan, err := st.PlanOf(ctx, owner, email, u.ID); err != nil || plan != nil {
 		t.Fatalf("plan before publish: %+v %v", plan, err)
 	}
-	m, _ := st.AddFile(ctx, owner, email, u.ID, "Glass_MASTER.mov", 1000)
+	m, _ := st.AddFile(ctx, owner, email, u.ID, "Glass_MASTER.mov", 1000, "")
 	done := "uploaded"
 	st.UpdateFile(ctx, owner, email, u.ID, m.ID, studios.FileUpdate{Status: &done})
 	now := time.Now()

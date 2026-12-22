@@ -297,4 +297,3 @@ func (st Store) Answer(ctx context.Context, id int64, staff, body string, close 
 	}
 	return st.Thread(ctx, id)
 }
-

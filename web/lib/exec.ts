@@ -110,6 +110,13 @@ export type ContentData = {
   dubs: { lang: string; total: number; approved: number; working: number; failed: number }[];
 };
 
+// The CEO's own studio, started from Content and studios. Null studio: not started yet.
+export type CeoStudio = { name: string; slug: string; status: string; role: string; regCountry: string };
+export async function ceoStudio(s: string): Promise<{ studio: CeoStudio | null } | null> {
+  const r = await accountApi("GET", "/v1/me/exec/studio", undefined, s);
+  return r.status === 200 ? (r.body as { studio: CeoStudio | null }) : null;
+}
+
 export async function execContent(s: string): Promise<ContentData | null> {
   const r = await accountApi("GET", "/v1/me/exec/content", undefined, s);
   return r.status === 200 ? (r.body as ContentData) : null;

@@ -87,7 +87,7 @@ export function dayName(iso: string) {
 // Film uploads (Figma 35:290).
 export type UploadCheck = { state: "ok" | "warn" | "soon"; text: string };
 export type UploadFile = {
-  id: string; kind: "master" | "stems" | "subtitles" | "trailer" | "package"; name: string; size: number; contentType: string;
+  id: string; kind: "master" | "stems" | "subtitles" | "trailer" | "package" | "clip"; name: string; size: number; contentType: string;
   key: string; mpId: string; status: "uploading" | "uploaded" | "failed"; info: string; checks: UploadCheck[]; updatedAt: string;
 };
 export type Upload = {

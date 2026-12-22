@@ -544,9 +544,10 @@ func (s *Server) studioRoutes(mux *http.ServeMux) {
 		var b struct {
 			Name string
 			Size int64
+			Kind string // "trailer" or "clip" from those upload slots, else worked out from the name
 		}
 		if decodeN(w, r, 1<<10, &b) {
-			f, err := s.Studios.AddFile(r.Context(), a.ID, a.Email, r.PathValue("id"), b.Name, b.Size)
+			f, err := s.Studios.AddFile(r.Context(), a.ID, a.Email, r.PathValue("id"), b.Name, b.Size, b.Kind)
 			reply(w, map[string]any{"file": f}, err)
 		}
 	}))

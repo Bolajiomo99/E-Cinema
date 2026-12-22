@@ -214,7 +214,9 @@ func KindOf(name string, haveMaster bool) string {
 }
 
 // AddFile reserves a storage key for a new file in the draft.
-func (st Store) AddFile(ctx context.Context, acct, email, upload, name string, size int64) (UploadFile, error) {
+// want is "trailer" or "clip" when the studio picked the file from those slots; trailers and
+// clips can still be added once the film is published, the film's own files cannot.
+func (st Store) AddFile(ctx context.Context, acct, email, upload, name string, size int64, want string) (UploadFile, error) {
 	s, err := st.verified(ctx, acct, email, true)
 	if err != nil {
 		return UploadFile{}, err
@@ -227,7 +229,10 @@ func (st Store) AddFile(ctx context.Context, acct, email, upload, name string, s
 	if err != nil {
 		return UploadFile{}, err
 	}
-	if u.Status != "draft" {
+	if want != "" && want != "trailer" && want != "clip" {
+		return UploadFile{}, ErrBadInput
+	}
+	if u.Status != "draft" && want == "" {
 		return UploadFile{}, ErrLocked
 	}
 	if len(u.Files) >= MaxUploadFiles {
@@ -238,6 +243,12 @@ func (st Store) AddFile(ctx context.Context, acct, email, upload, name string, s
 		haveMaster = haveMaster || f.Kind == "master"
 	}
 	kind := KindOf(name, haveMaster)
+	if want != "" {
+		if kinds[strings.ToLower(path.Ext(name))] != "video" {
+			return UploadFile{}, ErrBadInput
+		}
+		kind = want
+	}
 	if kind == "" {
 		return UploadFile{}, ErrBadInput
 	}
